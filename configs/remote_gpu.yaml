@@ -1,0 +1,7 @@
+# Перевизначення для віддаленого ПК (RTX 3060 12 GB, 32 GB RAM).
+extends: configs/default.yaml
+
+training:
+  task_type: GPU
+  devices: "0"
+  n_trials: 40

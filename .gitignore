@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Дані та артефакти не зберігаються в Git
+data/raw/*
+data/processed/*
+models/*
+results/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!models/.gitkeep
+!results/.gitkeep
+catboost_info/
+*.cbm
+*.parquet
+*.csv.gz

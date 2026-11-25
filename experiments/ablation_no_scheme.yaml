@@ -1,0 +1,6 @@
+# Абляція: без is_https (у PhiUSIIL ця ознака може відображати артефакти збору,
+# а в реальному вводі схема часто відсутня).
+extends: configs/default.yaml
+
+features:
+  exclude_groups: [scheme]

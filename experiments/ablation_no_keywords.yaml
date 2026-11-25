@@ -1,0 +1,5 @@
+# Абляція: без лексичних ключових слів (гіпотеза про зміщення набору).
+extends: configs/default.yaml
+
+features:
+  exclude_groups: [keywords]

@@ -1,0 +1,57 @@
+# Базова конфігурація PhishGuard. Запуск з кореня репозиторію.
+paths:
+  raw_csv: data/raw/PhiUSIIL_Phishing_URL_Dataset.csv
+  processed_dir: data/processed
+  models_dir: models
+  results_dir: results
+
+features:
+  max_url_length: 2048
+  exclude_groups: []      # для абляцій, напр. [keywords] або [scheme]
+  exclude_features: []
+
+data:
+  seed: 42
+  # Групове за доменом стратифіковане розбиття: n_folds груп-фолдів,
+  # розподілених між частинами за fold_counts (сума = n_folds).
+  n_folds: 20
+  fold_counts: {train: 14, val: 2, calib: 2, test: 2}
+  # Евристичний поріг для ПОЗНАЧКИ "перевірити вручну" в аудиті (не критерій відбору).
+  leakage_auc_threshold: 0.98
+
+training:
+  seed: 42
+  task_type: CPU          # CPU | GPU (на GPU повна відтворюваність не гарантується)
+  devices: "0"
+  thread_count: -1
+  iterations: 3000
+  early_stopping_rounds: 100
+  selection_metric: logloss   # logloss | pr_auc (на validation)
+  n_trials: 20                # випадковий пошук; trial 0 = baseline_params
+  auto_class_weights: null    # null | Balanced | SqrtBalanced
+  baseline_params: {depth: 6, learning_rate: 0.1, l2_leaf_reg: 3.0, bagging_temperature: 1.0}
+  search_space:
+    depth: {type: int, low: 4, high: 10}
+    learning_rate: {type: loguniform, low: 0.02, high: 0.3}
+    l2_leaf_reg: {type: loguniform, low: 1.0, high: 30.0}
+    bagging_temperature: {type: float, low: 0.0, high: 2.0}
+
+calibration:
+  method: auto            # sigmoid | isotonic | auto (вибір CV на calib-вибірці)
+  cv_folds: 5
+
+risk:
+  # ПАРАМЕТРИ ПОЛІТИКИ, а не результати: автор має обрати й обґрунтувати їх.
+  # Пороги t_low / t_high обчислюються з цих цілей на calib-вибірці.
+  max_error_legitimate: 0.01   # макс. частка фішингу серед відповідей "legitimate"
+  max_error_phishing: 0.01     # макс. частка легітимних серед відповідей "phishing"
+  confidence: 0.95             # рівень довіри верхньої межі Вілсона
+  sensitivity_targets: [0.001, 0.005, 0.01, 0.02, 0.05]
+
+explain:
+  sample_size: 5000
+  top_k: 8
+
+api:
+  log_urls: false         # приватність: введені URL за замовчуванням не логуються
+  top_k: 8

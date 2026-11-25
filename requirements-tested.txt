@@ -1,0 +1,12 @@
+catboost==1.2.10
+fastapi==0.165.0
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+pydantic==2.14.4
+PyYAML==6.0.4
+scikit-learn==1.9.1
+shap==0.54.1
+tldextract==5.4.0
+uvicorn==0.54.0
