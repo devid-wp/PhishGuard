@@ -1,8 +1,44 @@
+# Python / віртуальні оточення
 .venv/
+venv/
+env/
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
 *.egg-info/
+build/
+dist/
+
+# Кеші інструментів
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# Секрети та локальні налаштування
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+
+# Редактори, ОС, тимчасові файли
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log
+nohup.out
 
 # Дані та артефакти не зберігаються в Git
 data/raw/*
@@ -17,3 +53,7 @@ catboost_info/
 *.cbm
 *.parquet
 *.csv.gz
+
+# Локальні копії датасету PhiUSIIL поза data/raw.
+# УВАГА: вміст цих директорій уже потрапив у коміт 682a085; правило діє лише для нових файлів.
+phiusiil+phishing+url+dataset*/
