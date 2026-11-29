@@ -23,9 +23,9 @@ import pandas as pd  # noqa: E402
 from phishguard.bundle import ModelBundle, load_bundle  # noqa: E402
 from phishguard.config import load_config  # noqa: E402
 from phishguard.explainability.shap_values import compute_shap, explain_local, global_importance  # noqa: E402
-from phishguard.features.extractor import extract_features  # noqa: E402
+from phishguard.features.normalize import normalize_url  # noqa: E402
 from phishguard.training.train import validate_run_id  # noqa: E402
-from phishguard.utils import setup_logging, write_json  # noqa: E402
+from phishguard.utils import read_json, setup_logging, write_json  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> None:
     setup_logging(out_dir / "explain.log")
     bundle = load_bundle(cfg.paths.models_dir / args.run_id)
 
+    bundle.check_prepared_meta(read_json(cfg.paths.processed_dir / "prepare_meta.json"))
     df = pd.read_parquet(cfg.paths.processed_dir / "dataset.parquet", filters=[("split", "==", args.split)])
     n = min(cfg.explain.sample_size, len(df))
     sample = df.sample(n, random_state=cfg.data.seed).reset_index(drop=True)
@@ -94,7 +95,7 @@ def main(argv: list[str] | None = None) -> None:
 
     local: list[dict] = []
     if args.url:
-        row = pd.DataFrame([extract_features(args.url, max_length=cfg.features.max_url_length)])
+        row = bundle.features_frame(normalize_url(args.url, max_length=cfg.features.max_url_length))
         expl = explain_local(bundle, row, cfg.explain.top_k)
         local.append({"url": args.url, **expl.to_dict()})
         plot_local(bundle, row, out_dir / "local_custom_url.png", "Local SHAP: введений URL")
@@ -103,7 +104,7 @@ def main(argv: list[str] | None = None) -> None:
     if worst.exists() and args.n_errors > 0:
         errs = pd.read_csv(worst).head(args.n_errors)
         for i, r in errs.iterrows():
-            row = pd.DataFrame([extract_features(r["url"], max_length=cfg.features.max_url_length)])
+            row = bundle.features_frame(normalize_url(r["url"], max_length=cfg.features.max_url_length))
             expl = explain_local(bundle, row, cfg.explain.top_k)
             local.append({"url": r["url"], "error_type": r["error_type"], **expl.to_dict()})
             plot_local(bundle, row, out_dir / f"local_error_{i}.png", f"Local SHAP: {r['error_type']}")

@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
 ALLOWED_SCHEMES = ("http", "https")
@@ -46,6 +46,31 @@ class ParsedURL:
     path: str
     query: str
     fragment: str
+
+
+_NETLOC_END_RE = re.compile(r"[/?#]")
+
+
+def strip_www_prefix(p: ParsedURL) -> ParsedURL:
+    """Канонізація хоста: прибирає ведущий службовий префікс 'www.' з хоста І з рядка
+    `normalized` (щоб посимвольні ознаки URL теж не бачили префікс).
+
+    Навіщо: у PhiUSIIL 100 % легітимних URL мають 'www.', тому префікс стає ярликом
+    (shortcut) мітки; див. docs/www_shortcut_analysis.md. Хост 'www' без решти, IP та
+    хости, де після префікса нічого не лишається, не змінюються.
+    """
+    host = p.host
+    if not host.startswith("www.") or len(host) <= 4:
+        return p
+    prefix = f"{p.scheme}://"
+    rest = p.normalized[len(prefix):]
+    m = _NETLOC_END_RE.search(rest)
+    netloc_end = m.start() if m else len(rest)
+    host_start = rest.rfind("@", 0, netloc_end) + 1  # 0, якщо userinfo немає
+    if rest[host_start:host_start + 4].lower() != "www.":  # напр. IPv6/незвичний запис — не чіпаємо
+        return p
+    rest = rest[:host_start] + rest[host_start + 4:]
+    return replace(p, normalized=prefix + rest, host=host[4:])
 
 
 def normalize_url(raw: object, *, max_length: int = 2048, default_scheme: str = "http") -> ParsedURL:

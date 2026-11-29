@@ -75,7 +75,7 @@ def validate_and_encode_target(df: pd.DataFrame) -> pd.DataFrame:
     return out.drop(columns=[LABEL_COLUMN])
 
 
-def build_feature_table(df: pd.DataFrame, max_url_length: int) -> tuple[pd.DataFrame, dict[str, Any]]:
+def build_feature_table(df: pd.DataFrame, max_url_length: int, strip_www: bool = False) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Рахує ознаки з сирого URL.
 
     Рядки, які не вдалося розібрати, відкидаються; причини рахуються ОКРЕМО ПО КЛАСАХ
@@ -88,7 +88,7 @@ def build_feature_table(df: pd.DataFrame, max_url_length: int) -> tuple[pd.DataF
     for row_id, url, y in zip(df.index, df[URL_COLUMN], df["is_phishing"]):
         try:
             parsed = normalize_url(url, max_length=max_url_length)
-            rec = features_from_parsed(parsed)
+            rec = features_from_parsed(parsed, strip_www=strip_www)
         except InvalidURLError as exc:
             failures[(exc.reason, int(y))] += 1
             continue
@@ -143,7 +143,7 @@ def run_prepare(cfg: Config) -> Path:
     label_counts = raw["is_phishing"].value_counts().to_dict()
     log.info("Target (is_phishing) counts: %s", label_counts)
 
-    table, failures = build_feature_table(raw, cfg.features.max_url_length)
+    table, failures = build_feature_table(raw, cfg.features.max_url_length, cfg.features.strip_www)
     log.info("Feature extraction: %d ok, %d failed: %s", len(table), failures["failures_total"],
              failures["failures_by_reason_and_class"])
     if failures["failures_total"] > 0.01 * len(raw):
@@ -197,6 +197,7 @@ def run_prepare(cfg: Config) -> Path:
         "rows": int(len(table)),
         "split_rows": table["split"].value_counts().to_dict(),
         "features": list(FEATURE_NAMES),
+        "feature_options": {"strip_www": cfg.features.strip_www},
         "libraries": library_versions(),
     })
     log.info("Saved %s (%d rows). Audit: %s", parquet, len(table), cfg.paths.results_dir / "data_audit" / "audit.json")

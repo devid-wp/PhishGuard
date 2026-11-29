@@ -7,8 +7,14 @@ paths:
 
 features:
   max_url_length: 2048
+  # www-інваріантність: ведущий 'www.' прибирається ДО вилучення всіх ознак. У PhiUSIIL 100 %
+  # легітимних URL мають 'www.' (P(phishing | без www) = 1.0 у train/val/calib), і модель вчить
+  # ярлик: https://shool -> 99.8 %, https://www.shool -> 1.8 %. Самого виключення host_has_www
+  # недостатньо (префікс протікає через host_length, url_length, url_num_dots, ентропії).
+  # Абляція на train/val: docs/www_shortcut_analysis.md. Зміна потребує повторного prepare + train.
+  strip_www: true
   exclude_groups: []      # для абляцій, напр. [keywords] або [scheme]
-  exclude_features: []
+  exclude_features: [host_has_www]   # за strip_www=true завжди 0
 
 data:
   seed: 42

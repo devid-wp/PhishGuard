@@ -61,6 +61,9 @@ def check_prepared_data_is_current(cfg: Config, columns: list[str]) -> dict[str,
         problems.append(f"data.seed: prepared={meta.get('seed')} config={cfg.data.seed}")
     if meta.get("n_folds") != cfg.data.n_folds or meta.get("fold_counts") != cfg.data.fold_counts:
         problems.append("data.n_folds/fold_counts differ from the values used in prepare")
+    prepared_strip = bool(meta.get("feature_options", {}).get("strip_www", False))
+    if prepared_strip != cfg.features.strip_www:
+        problems.append(f"features.strip_www: prepared={prepared_strip} config={cfg.features.strip_www}")
     if meta.get("features") != list(FEATURE_NAMES):
         problems.append("feature set/order in prepared data differs from the current extractor code")
     missing = [f for f in FEATURE_NAMES if f not in columns]
@@ -277,6 +280,7 @@ def run_training(cfg: Config, run_id: str | None = None, check_only: bool = Fals
             "dataset": inputs.prepare_meta,
             "excluded_groups": cfg.features.exclude_groups,
             "excluded_features": cfg.features.exclude_features,
+            "feature_options": {"strip_www": cfg.features.strip_www},
         },
     )
     bundle.save(model_dir)

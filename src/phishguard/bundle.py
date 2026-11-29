@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, Pool
 
+from phishguard.features.extractor import WWW_FEATURES, features_from_parsed
+from phishguard.features.normalize import ParsedURL
 from phishguard.risk.calibration import Calibrator
 from phishguard.risk.policy import RiskPolicy
 from phishguard.utils import read_json, write_json
@@ -31,6 +33,26 @@ class ModelBundle:
     calibrator: Calibrator
     policy: RiskPolicy
     metadata: dict[str, Any]
+
+    @property
+    def feature_options(self) -> dict[str, Any]:
+        """Опції вилучення ознак, з якими навчено модель. Старі бандли (без запису) = за замовчуванням."""
+        return {"strip_www": bool(self.metadata.get("feature_options", {}).get("strip_www", False))}
+
+    def features_frame(self, parsed: ParsedURL) -> pd.DataFrame:
+        """Єдина точка побудови вхідного рядка для моделі (API, SHAP, скрипти): ті самі опції,
+        що й при підготовці навчальних даних, і саме ті колонки в тому порядку, які очікує модель."""
+        feats = features_from_parsed(parsed, **self.feature_options)
+        return pd.DataFrame([feats])[self.feature_names]
+
+    def check_prepared_meta(self, prepare_meta: dict[str, Any]) -> None:
+        """Підготовлені дані (parquet) мають бути пораховані з тими самими опціями ознак, що й модель."""
+        prepared = bool(prepare_meta.get("feature_options", {}).get("strip_www", False))
+        if prepared != self.feature_options["strip_www"]:
+            raise BundleError(
+                f"prepared data strip_www={prepared}, model strip_www={self.feature_options['strip_www']}: "
+                "features would not match the model. Re-run prepare with the model's config."
+            )
 
     def make_pool(self, X: pd.DataFrame) -> Pool:
         missing = [c for c in self.feature_names if c not in X.columns]
@@ -56,6 +78,19 @@ class ModelBundle:
         write_json(directory / "risk_policy.json", self.policy.to_dict())
 
 
+def validate_model_metadata(model: CatBoostClassifier, meta: dict[str, Any]) -> None:
+    """metadata.json має точно описувати модель: імена/порядок ознак і категоріальні ознаки.
+    Інакше Pool з колонками з metadata подав би моделі ознаки не на свої місця."""
+    names, cats = list(meta["feature_names"]), list(meta["cat_features"])
+    if list(model.feature_names_) != names:
+        raise BundleError(f"metadata feature_names differ from the model's: {list(model.feature_names_)} vs {names}")
+    model_cats = [model.feature_names_[i] for i in model.get_cat_feature_indices()]
+    if model_cats != cats:
+        raise BundleError(f"metadata cat_features {cats} differ from the model's {model_cats}")
+    if meta.get("feature_options", {}).get("strip_www") and any(f in names for f in WWW_FEATURES):
+        raise BundleError(f"model uses {WWW_FEATURES} although strip_www=true makes them constant")
+
+
 def load_bundle(directory: str | Path) -> ModelBundle:
     """Завантажує артефакти; кидає BundleError з поясненням, якщо чогось бракує."""
     d = Path(directory)
@@ -66,6 +101,7 @@ def load_bundle(directory: str | Path) -> ModelBundle:
     meta = read_json(d / "metadata.json")
     model = CatBoostClassifier()
     model.load_model(str(d / "model.cbm"))
+    validate_model_metadata(model, meta)
     return ModelBundle(
         model=model,
         feature_names=list(meta["feature_names"]),

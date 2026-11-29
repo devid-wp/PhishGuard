@@ -20,7 +20,7 @@ from phishguard.evaluation import plots
 from phishguard.evaluation.error_analysis import build_error_frame, error_summary, worst_errors
 from phishguard.evaluation.metrics import binary_metrics, calibration_metrics, policy_metrics
 from phishguard.training.train import validate_run_id
-from phishguard.utils import setup_logging, write_json
+from phishguard.utils import read_json, setup_logging, write_json
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +50,7 @@ def evaluate_run(config_path: str, run_id: str | None, model_dir: Path | None, s
     bundle = load_bundle(model_dir)
     if not (cfg.paths.processed_dir / "dataset.parquet").exists():
         raise FileNotFoundError("processed dataset not found; run prepare first")
+    bundle.check_prepared_meta(read_json(cfg.paths.processed_dir / "prepare_meta.json"))
     # перевірка груп між УСІМА частинами (читаємо лише 2 стовпці)
     grp = pd.read_parquet(cfg.paths.processed_dir / "dataset.parquet", columns=["group", "split"])
     sets = grp.groupby("split")["group"].agg(set)

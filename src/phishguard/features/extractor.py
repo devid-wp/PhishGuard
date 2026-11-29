@@ -18,7 +18,7 @@ from typing import Final
 
 import tldextract
 
-from phishguard.features.normalize import ParsedURL, normalize_url
+from phishguard.features.normalize import ParsedURL, normalize_url, strip_www_prefix
 
 # Офлайн-режим: порожній suffix_list_urls => вбудований знімок Public Suffix List, без мережі.
 _ICANN = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
@@ -39,6 +39,9 @@ SUSPICIOUS_TOKENS: Final = (
 )
 
 CATEGORICAL_FEATURES: Final = ("tld",)
+
+# Ознаки, що за strip_www=True стають константою (і мають бути виключені з моделі).
+WWW_FEATURES: Final = ("host_has_www",)
 
 
 @dataclass(frozen=True)
@@ -159,8 +162,15 @@ def _count_tokens(text: str) -> int:
     return sum(1 for tok in SUSPICIOUS_TOKENS if tok in low)
 
 
-def features_from_parsed(p: ParsedURL) -> dict[str, float | int | str]:
-    """Обчислює повний вектор ознак із розібраного URL (порядок = FEATURE_NAMES)."""
+def features_from_parsed(p: ParsedURL, *, strip_www: bool = False) -> dict[str, float | int | str]:
+    """Обчислює повний вектор ознак із розібраного URL (порядок = FEATURE_NAMES).
+
+    strip_www=True: перед обчисленням прибирає ведущий 'www.' (див. strip_www_prefix), тож
+    `https://www.x.com` і `https://x.com` дають однаковий вектор, а host_has_www завжди 0.
+    Опція має бути однаковою при підготовці даних і на інференсі (зберігається в бандлі).
+    """
+    if strip_www:
+        p = strip_www_prefix(p)
     u = p.normalized
     n = len(u)
     host = p.host
@@ -244,9 +254,9 @@ def features_from_parsed(p: ParsedURL) -> dict[str, float | int | str]:
     return {name: row[name] for name in FEATURE_NAMES}
 
 
-def extract_features(url: object, *, max_length: int = 2048) -> dict[str, float | int | str]:
+def extract_features(url: object, *, max_length: int = 2048, strip_www: bool = False) -> dict[str, float | int | str]:
     """Нормалізує URL і повертає вектор ознак. Кидає InvalidURLError для поганого входу."""
-    return features_from_parsed(normalize_url(url, max_length=max_length))
+    return features_from_parsed(normalize_url(url, max_length=max_length), strip_www=strip_www)
 
 
 def dedup_key(p: ParsedURL) -> str:

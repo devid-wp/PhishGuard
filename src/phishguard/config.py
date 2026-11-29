@@ -22,8 +22,17 @@ class PathsConfig(_Strict):
 
 class FeaturesConfig(_Strict):
     max_url_length: int = 2048
+    # Прибирати ведущий 'www.' перед вилученням усіх ознак (www-інваріантність). У PhiUSIIL
+    # 100 % легітимних URL мають 'www.' -> без цього модель вчить ярлик; див. docs/www_shortcut_analysis.md.
+    strip_www: bool = False
     exclude_groups: list[str] = []
     exclude_features: list[str] = []
+
+    @model_validator(mode="after")
+    def _check_www(self) -> "FeaturesConfig":
+        if self.strip_www and "host_has_www" not in self.exclude_features:
+            raise ValueError("features.strip_www=true makes host_has_www constant: add it to exclude_features")
+        return self
 
 
 class DataConfig(_Strict):

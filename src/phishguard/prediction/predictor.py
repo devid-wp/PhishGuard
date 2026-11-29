@@ -12,7 +12,6 @@ import pandas as pd
 
 from phishguard.bundle import ModelBundle, load_bundle
 from phishguard.explainability.shap_values import explain_local
-from phishguard.features.extractor import features_from_parsed
 from phishguard.features.normalize import normalize_url
 from phishguard.risk.policy import RiskPolicy
 
@@ -41,8 +40,8 @@ class PhishGuardPredictor:
             InvalidURLError: URL не пройшов перевірку (API перетворює на 422).
         """
         parsed = normalize_url(url, max_length=self.max_url_length)
-        feats = features_from_parsed(parsed)
-        X = pd.DataFrame([feats])
+        # Один і той самий DataFrame іде і в модель, і в SHAP (explain_local нижче).
+        X = self.bundle.features_frame(parsed)
         p_raw, p_cal = self.bundle.predict_scores(X)
         p_raw, p_cal = float(p_raw[0]), float(p_cal[0])
 
@@ -52,7 +51,7 @@ class PhishGuardPredictor:
         warnings: list[str] = []
         if parsed.scheme_assumed:
             warnings.append("Схему не вказано: припущено http; ознака is_https оцінена як 0.")
-        if feats["host_has_non_ascii"]:
+        if any(ord(c) > 127 for c in parsed.host):
             warnings.append("Хост містить не-ASCII символи (можливий IDN/омогліф).")
         if policy.t_low is None or policy.t_high is None:
             warnings.append("Політику ризику налаштовано не повністю: частина відповідей недоступна.")
