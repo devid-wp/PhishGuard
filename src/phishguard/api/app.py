@@ -2,7 +2,7 @@
 
     PHISHGUARD_MODEL_DIR=models/<RUN_ID> uvicorn phishguard.api.app:app --host 127.0.0.1 --port 8000
 
-Ендпоїнти: GET /health, POST /v1/analyze. Система аналізує тільки рядок URL
+Ендпоїнти: GET / (веб-інтерфейс), GET /health, POST /v1/analyze. Система аналізує тільки рядок URL
 і НЕ звертається до введеного адресу.
 """
 
@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from phishguard.api.schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse
 from phishguard.bundle import BundleError
@@ -23,6 +25,8 @@ from phishguard.features.normalize import InvalidURLError
 from phishguard.prediction.predictor import PhishGuardPredictor
 
 log = logging.getLogger("phishguard.api")
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 def create_app(model_dir: str | Path | None = None, config_path: str | Path = "configs/default.yaml") -> FastAPI:
@@ -48,6 +52,12 @@ def create_app(model_dir: str | Path | None = None, config_path: str | Path = "c
 
     app = FastAPI(title="PhishGuard", version="0.1.0", lifespan=lifespan,
                   description="Оцінка ризику фішингу за рядком URL (без завантаження сторінки).")
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/health", response_model=HealthResponse)
     def health(request: Request) -> HealthResponse:
